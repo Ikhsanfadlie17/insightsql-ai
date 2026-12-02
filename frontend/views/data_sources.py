@@ -29,10 +29,9 @@ from frontend.components.layout import (
 from frontend.components.notes import render_notes
 from frontend.state import (
     AA_CONVERSATIONS,
-    CLEANING_NEXT_DATASET,
-    CLEANING_PAGE,
     get_active_dataset_id,
     get_client,
+    open_in_cleaning,
     resolve_active,
     set_active_dataset_id,
     wait_for_datasets,
@@ -68,6 +67,7 @@ ROLE_LABELS = {
 NOT_USED = "— Not used —"
 _CONFIRM = "ds_confirm_delete"  # dataset id awaiting delete confirmation
 _FLASH = "ds_flash"
+_IMPORTED_DATASET = "ds_imported_for_review"
 
 
 # ------------------------------------------------------------------- upload
@@ -288,7 +288,10 @@ def _import(
             st.warning(f"**{label}** is still processing. Refresh in a moment.")
     ready = [r for r in records if r["status"] == "ready"]
     if ready:
-        set_active_dataset_id(ready[0]["id"])
+        dataset_id = ready[0]["id"]
+        set_active_dataset_id(dataset_id)
+        st.session_state[_IMPORTED_DATASET] = dataset_id
+        st.session_state["ds_dataset"] = dataset_id
 
 
 # ------------------------------------------------------------------ details
@@ -491,8 +494,7 @@ def _dataset_detail(api: ApiClient, dataset: dict[str, Any]) -> None:
         st.info("This dataset is still being imported.")
         return
     if st.button("Periksa kualitas data", icon=":material/fact_check:"):
-        st.session_state[CLEANING_NEXT_DATASET] = dataset["id"]
-        st.switch_page(CLEANING_PAGE)
+        open_in_cleaning(dataset["id"])
     if dataset.get("number_format") in NUMBER_FORMATS and dataset["number_format"] != "auto":
         st.caption(f"Number format: {NUMBER_FORMATS[dataset['number_format']]}")
     layout_caption = import_layout_caption(dataset.get("layout"))
@@ -571,6 +573,19 @@ def main() -> None:
         show_api_error(error)
         return
 
+    imported_id = st.session_state.get(_IMPORTED_DATASET)
+    imported = next(
+        (d for d in datasets if d["id"] == imported_id and d["status"] == "ready"), None
+    )
+    if imported:
+        with st.container(border=True):
+            st.markdown(f"**{md_escape(imported['name'])} siap diperiksa.**")
+            if st.button(
+                "Lanjut ke pemeriksaan data", type="primary", icon=":material/arrow_forward:"
+            ):
+                st.session_state.pop(_IMPORTED_DATASET, None)
+                open_in_cleaning(imported["id"])
+
     st.subheader("Datasets")
     flash = st.session_state.pop(_FLASH, None)
     if flash:
@@ -588,6 +603,7 @@ def main() -> None:
         ids,
         index=ids.index(active["id"]) if active else 0,
         format_func=names.__getitem__,
+        key="ds_dataset",
     )
     chosen = next(d for d in datasets if d["id"] == selected)
     if chosen["status"] == "ready":

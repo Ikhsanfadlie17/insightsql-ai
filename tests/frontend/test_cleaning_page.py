@@ -79,18 +79,36 @@ class CleaningApi(FakeApi):
         return cleaned
 
 
-def _page() -> AppTest:
+class MissingValueApi(CleaningApi):
+    def quality_report(self, dataset_id: str, target: str) -> dict[str, Any]:
+        report = super().quality_report(dataset_id, target)
+        if target == "general":
+            report["issues"] = [
+                {
+                    "code": "missing",
+                    "message": "Nilai kosong.",
+                    "column": "tanggal",
+                    "rows": 1,
+                    "example": "missing",
+                }
+            ]
+        return report
+
+
+def _page(api: CleaningApi | None = None) -> AppTest:
     page = AppTest.from_file(str(PAGE))
-    page.session_state["api_client"] = CleaningApi()
+    page.session_state["api_client"] = api or CleaningApi()
     return page.run()
 
 
 def test_cleaning_preview_creates_and_validates_a_separate_active_dataset() -> None:
     page = _page()
     assert not page.exception
-    assert any("Siap dengan catatan" in message.value for message in page.warning)
+    assert any("Duplikat persis" in message.value for message in page.markdown)
+    assert not any(b.label == "Lihat pratinjau" for b in page.button)
     assert not any(b.label == "Simpan salinan" for b in page.button)
 
+    page.button(key="cleaning_to_repairs").click().run()
     page.checkbox(key="cleaning_deduplicate").check().run()
     page.button(key="cleaning_preview_button").click().run()
     assert any(b.label == "Simpan salinan" and not b.disabled for b in page.button)
@@ -98,13 +116,42 @@ def test_cleaning_preview_creates_and_validates_a_separate_active_dataset() -> N
 
     assert not page.exception
     assert page.session_state["active_dataset_id"] == "cleaned"
+    assert page.session_state["cleaning_steps"] == "3. Validasi"
     assert any("Siap dianalisis" in message.value for message in page.success)
 
 
 def test_retention_blocks_the_next_step_if_roles_are_unconfirmed() -> None:
     page = _page()
     page.radio(key="cleaning_target").set_value("retention").run()
+    page.button(key="cleaning_to_repairs").click().run()
+    page.button(key="cleaning_to_validation").click().run()
 
     assert not page.exception
     assert any("Perlu diperiksa" in message.value for message in page.error)
+    assert not any(b.label == "Buka Client Analytics" for b in page.button)
+
+
+def test_missing_values_without_available_repairs_have_a_path_to_validation() -> None:
+    page = _page(MissingValueApi())
+    page.button(key="cleaning_to_repairs").click().run()
+
+    assert any("nilai kosong" in message.value for message in page.info)
+    assert not any(b.label == "Lihat pratinjau" for b in page.button)
+    page.button(key="cleaning_to_validation").click().run()
+
+    assert page.session_state["active_dataset_id"] == "d1"
+    assert any("Siap dengan catatan" in message.value for message in page.warning)
+    assert page.button(key="cleaning_open_analysis").disabled
+    page.checkbox(key="cleaning_reviewed_d1_general").check().run()
+    assert not page.button(key="cleaning_open_analysis").disabled
+
+
+def test_changing_analysis_target_returns_to_data_checks() -> None:
+    page = _page()
+    page.button(key="cleaning_to_repairs").click().run()
+    page.button(key="cleaning_to_validation").click().run()
+    assert page.session_state["cleaning_steps"] == "3. Validasi"
+
+    page.radio(key="cleaning_target").set_value("retention").run()
+    assert page.session_state["cleaning_steps"] == "1. Periksa data"
     assert not any(b.label == "Buka Client Analytics" for b in page.button)

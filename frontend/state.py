@@ -44,6 +44,13 @@ def set_active_dataset_id(dataset_id: str | None) -> None:
     st.session_state[_ACTIVE_KEY] = dataset_id
 
 
+def open_in_cleaning(dataset_id: str) -> None:
+    """Open the quality workflow for the selected dataset."""
+    set_active_dataset_id(dataset_id)
+    st.session_state[CLEANING_NEXT_DATASET] = dataset_id
+    st.switch_page(CLEANING_PAGE)
+
+
 def open_in_ai_analyst(dataset_id: str, conversation_id: str | None) -> None:
     """Make the AI Analyst show this dataset and conversation on its next run.
 
