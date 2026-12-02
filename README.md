@@ -25,6 +25,9 @@ Outputs) · Python 3.13
   never applied silently; a profile (missing
   values, duplicates, statistics); suggested column roles that the user confirms; rename and
   delete.
+- **Cleaning & Validasi** — check missing values, exact duplicates, text whitespace,
+  and whether the data is ready for exploration or client retention. Review example
+  rows and preview the impact of selected fixes before saving a separate cleaned copy.
 - **AI Analyst** — questions in Indonesian or English become a plan: read-only SQL, a
   retention comparison, a clarifying question, or a polite refusal. SQL is validated with
   SQLGlot and run in a sandboxed, read-only worker; failed queries are repaired up to twice.
@@ -72,7 +75,7 @@ BACKEND_URL=http://localhost:8000 streamlit run frontend/app.py
 Open http://localhost:8501 → **Data Sources** → upload `sample_data/client_services.csv` →
 **Import** → tab **Column mapping** → **Confirm column mapping**. Client Analytics works
 right away; the AI Analyst needs `OPENAI_API_KEY` and `OPENAI_MODEL` in `.env` (restart the
-backend after editing it).
+backend after editing it). Open **Cleaning & Validasi** to review the dataset before analysis.
 
 ### Docker
 
@@ -81,8 +84,8 @@ cp .env.example .env               # optional
 docker compose up --build -d       # frontend http://localhost:8501, API http://localhost:8000
 ```
 
-The Compose setup has **not** been run yet (no Docker on the development machine); see
-[DEPLOYMENT.md](docs/DEPLOYMENT.md) for what was verified instead.
+The [CI workflow](.github/workflows/ci.yml) builds the Docker image and checks both services.
+See [DEPLOYMENT.md](docs/DEPLOYMENT.md) for startup and health checks.
 
 ## Configuration
 
@@ -189,7 +192,7 @@ docs/       PRD, architecture, database, prompts, deployment, evaluation, eviden
 - LLM answers can still be wrong while valid; the SQL and assumptions are always shown, and
   retention numbers never depend on the model.
 - PDF exports use a built-in font (non-Latin characters become `?`) and contain no charts.
-- The Docker setup is unverified; the memory watchdog of the query worker is Linux-only.
+- The memory watchdog of the query worker is Linux-only.
 - Evaluated on one synthetic dataset and one model.
 
 ## Documentation

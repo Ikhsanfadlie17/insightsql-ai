@@ -29,6 +29,8 @@ from frontend.components.layout import (
 from frontend.components.notes import render_notes
 from frontend.state import (
     AA_CONVERSATIONS,
+    CLEANING_NEXT_DATASET,
+    CLEANING_PAGE,
     get_active_dataset_id,
     get_client,
     resolve_active,
@@ -488,6 +490,9 @@ def _dataset_detail(api: ApiClient, dataset: dict[str, Any]) -> None:
     if dataset["status"] == "processing":
         st.info("This dataset is still being imported.")
         return
+    if st.button("Periksa kualitas data", icon=":material/fact_check:"):
+        st.session_state[CLEANING_NEXT_DATASET] = dataset["id"]
+        st.switch_page(CLEANING_PAGE)
     if dataset.get("number_format") in NUMBER_FORMATS and dataset["number_format"] != "auto":
         st.caption(f"Number format: {NUMBER_FORMATS[dataset['number_format']]}")
     layout_caption = import_layout_caption(dataset.get("layout"))

@@ -69,12 +69,11 @@ docker compose ps                  # both services should become "healthy"
   `docker run --rm -v insightsql-data:/data -v "$PWD":/backup python:3.13-slim tar czf /backup/insightsql-data.tgz -C /data .`
   Restore into the same volume with `tar xzf /backup/insightsql-data.tgz -C /data`.
 
-**Verification status (2026-11-05): the image build and `docker compose up` have NOT been
-run** — Docker is not installed on the development machine. What was verified: every
-runtime dependency resolves to a Linux CPython 3.13 wheel (`pip install --dry-run
---platform manylinux…`), the exact service and health-check commands run and fail correctly
-when the service is down, and static tests (`tests/test_deployment_files.py`) check the
-non-root user, the build context exclusions, ports, volume, and health checks.
+The [CI workflow](../.github/workflows/ci.yml) verifies the image build and starts both
+services on a Linux runner. It waits for healthy containers, then checks the backend and
+frontend endpoints over their published loopback ports. The static tests in
+`tests/test_deployment_files.py` cover the non-root user, build context exclusions, ports,
+volume, and health-check configuration.
 
 ## 4. Operations
 

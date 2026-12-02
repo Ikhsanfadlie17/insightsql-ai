@@ -21,6 +21,8 @@ AA_PENDING = "aa_pending_question"  # asked as soon as the AI Analyst runs
 AI_ANALYST_PAGE = "views/ai_analyst.py"
 CLIENT_ANALYTICS_PAGE = "views/client_analytics.py"
 DATA_SOURCES_PAGE = "views/data_sources.py"
+CLEANING_PAGE = "views/cleaning.py"
+CLEANING_NEXT_DATASET = "cleaning_next_dataset"
 
 
 def get_client() -> ApiClient:

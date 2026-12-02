@@ -11,14 +11,15 @@ CSV = (
 ).encode()
 
 
-def _import(client: TestClient) -> str:
-    upload = client.post("/datasets/inspect", files={"file": ("services.csv", CSV)})
+def _import(client: TestClient, content: bytes = CSV, date_order: str = "auto") -> str:
+    upload = client.post("/datasets/inspect", files={"file": ("services.csv", content)})
     assert upload.status_code == 200
     created = client.post(
         "/datasets",
         json={
             "upload_id": upload.json()["upload_id"],
             "skip_template_rows": False,
+            "date_order": date_order,
         },
     )
     assert created.status_code == 201
@@ -129,3 +130,19 @@ def test_cannot_exclude_retention_rows_without_a_confirmed_mapping(client: TestC
 
     assert response.status_code == 422
     assert len(client.get("/datasets").json()) == 1
+
+
+def test_retention_waits_for_ambiguous_date_order_to_be_resolved(client: TestClient) -> None:
+    content = b"Client ID,Date\n001,03/04/2026\n002,05/06/2026\n"
+    auto = _import(client, content)
+    confirmed = _import(client, content, date_order="day_first")
+    for dataset_id in (auto, confirmed):
+        _confirm_roles(client, dataset_id)
+
+    auto_report = client.get(f"/datasets/{auto}/quality", params={"target": "retention"}).json()
+    resolved_report = client.get(
+        f"/datasets/{confirmed}/quality", params={"target": "retention"}
+    ).json()
+    assert auto_report["status"] == "needs_review"
+    assert any(i["code"] == "ambiguous_date_order" for i in auto_report["issues"])
+    assert resolved_report["status"] == "ready"

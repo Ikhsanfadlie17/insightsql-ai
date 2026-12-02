@@ -155,6 +155,36 @@ class ApiClient:
         """``PUT /datasets/{id}/column-mapping``: the user's confirmed column roles."""
         return self._request("PUT", f"/datasets/{dataset_id}/column-mapping", json=mapping)
 
+    def quality_report(self, dataset_id: str, target: str) -> dict[str, Any]:
+        return self._request(
+            "GET", f"/datasets/{dataset_id}/quality", params={"target": target}, timeout=60.0
+        )
+
+    def quality_examples(
+        self, dataset_id: str, code: str, column: str | None
+    ) -> dict[str, Any]:
+        params = {"code": code}
+        if column is not None:
+            params["column"] = column
+        return self._request(
+            "GET", f"/datasets/{dataset_id}/quality/examples", params=params, timeout=60.0
+        )
+
+    def preview_cleaning(self, dataset_id: str, plan: dict[str, bool]) -> dict[str, Any]:
+        return self._request(
+            "POST", f"/datasets/{dataset_id}/cleaning/preview", json=plan, timeout=120.0
+        )
+
+    def apply_cleaning(
+        self, dataset_id: str, plan: dict[str, bool], revision: str
+    ) -> dict[str, Any]:
+        return self._request(
+            "POST",
+            f"/datasets/{dataset_id}/cleaning/apply",
+            json={"plan": plan, "revision": revision},
+            timeout=120.0,
+        )
+
     # ------------------------------------------------------- client analytics
     def analytics_coverage(self, dataset_id: str) -> dict[str, Any]:
         """``GET /datasets/{id}/client-analytics/coverage``."""

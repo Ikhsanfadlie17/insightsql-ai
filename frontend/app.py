@@ -29,9 +29,10 @@ navigation = st.navigation(
         st.Page(
             _PAGES / "overview.py", title="Overview", icon=":material/dashboard:", default=True
         ),
+        st.Page(_PAGES / "data_sources.py", title="Data Sources", icon=":material/database:"),
+        st.Page(_PAGES / "cleaning.py", title="Cleaning & Validasi", icon=":material/fact_check:"),
         st.Page(_PAGES / "ai_analyst.py", title="AI Analyst", icon=":material/chat:"),
         st.Page(_PAGES / "client_analytics.py", title="Client Analytics", icon=":material/groups:"),
-        st.Page(_PAGES / "data_sources.py", title="Data Sources", icon=":material/database:"),
         st.Page(_PAGES / "query_history.py", title="Query History", icon=":material/history:"),
         st.Page(_PAGES / "settings.py", title="Settings", icon=":material/settings:"),
     ]

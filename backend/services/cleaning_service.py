@@ -111,6 +111,20 @@ class CleaningService:
                     ).fetchone()[0]
                 eligible_rows = profile.row_count - excluded
                 blocked = eligible_rows == 0
+                date_profile = next(c for c in profile.columns if c.name == source.date_column)
+                if any(
+                    note.code in {"ambiguous_date_order", "mixed_date_order"}
+                    for note in date_profile.notes
+                ):
+                    blocked = True
+                    issues.append(
+                        QualityIssue(
+                            code="retention_date_order",
+                            column=source.date_column,
+                            message="Periksa format tanggal pada file sumber, lalu impor ulang "
+                            "dengan urutan tanggal yang sesuai sebelum membandingkan periode.",
+                        )
+                    )
                 if excluded:
                     issues.append(
                         QualityIssue(

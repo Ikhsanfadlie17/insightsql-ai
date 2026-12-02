@@ -294,6 +294,10 @@ errors add `details: [{field, message}]` (never the rejected input).
 | `DELETE /datasets/{id}` | — | `204`; removes DuckDB file, metadata, history (`422` while the file is in use by a query) |
 | `GET /datasets/{id}/preview` | `limit` ≤ 200 | `QueryResult` |
 | `GET /datasets/{id}/profile` | — | `DatasetProfile` |
+| `GET /datasets/{id}/quality` | `target=general\|retention` | `QualityReport` with readiness, findings, and eligible rows for retention |
+| `GET /datasets/{id}/quality/examples` | `code`; `column` for missing values | `QueryResult` with up to 10 example rows |
+| `POST /datasets/{id}/cleaning/preview` | `CleaningPlan{trim_text, remove_duplicates, exclude_invalid_retention}` | `CleaningPreview` with a revision, counts, and output sample |
+| `POST /datasets/{id}/cleaning/apply` | `{plan, revision}` | `DatasetRecord` for a cleaned copy with its source and affected-row counts |
 | `GET /datasets/{id}/columns` | — | `DatasetColumn[]` with original headers, types, and notes |
 | `PATCH /datasets/{id}` | `{name}` | `DatasetRecord` |
 | `GET /datasets/{id}/column-mapping` | — | `MappingState{mapping (confirmed) \| null, draft, suggestions, compatible_columns, warnings, unique_clients}` |
