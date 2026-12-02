@@ -6,8 +6,9 @@ KPIs, grounded insight -> persisted analysis.
   conversation.
 * Follow-ups get the last 3 turns of the same conversation: questions, SQL, and the
   clarifying question asked, never result rows.
+* Column counts and names come from the imported dataset's metadata.
 * Retention questions are routed to the deterministic analytics engine; the LLM only
-  supplies the periods. Every number shown comes from an executed query.
+  supplies the periods.
 * Every analysis (also errors and clarifications) is stored with its SQL and LLM usage.
 """
 
@@ -17,6 +18,7 @@ import logging
 import re
 import uuid
 from datetime import UTC, date, datetime, timedelta
+from typing import Literal
 
 from backend.core.config import Settings
 from backend.core.errors import (
@@ -48,6 +50,34 @@ _MONTHS = ("Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct",
 _RATE_TOKENS = {"rate", "ratio", "rasio"}
 _PERCENT_TOKENS = {"pct", "percent", "persen", "percentage", "persentase"}
 _YEAR_TOKENS = {"year", "tahun", "thn"}
+_DATASET_ID = r"(?:data(?:set)?|file|tabel)(?: ?nya)?"
+_DATASET_EN = r"(?:dataset|data set|data|table|file)"
+_COLUMN_QUESTION_ID = re.compile(
+    rf"(?:(?:tolong|mohon) )?(?:{_DATASET_ID}(?: ini)? )?"
+    r"(?:(?:ada )?berapa (?:(?:jumlah|banyak|total) )?"
+    r"|apa (?:saja|aja) (?:nama )?"
+    r"|(?:sebutkan|tampilkan) (?:daftar |nama |semua )?"
+    r"|(?:jumlah|daftar|nama) )"
+    r"kolom(?:-kolom)?(?: ?nya)?"
+    rf"(?: (?:ini|yang ada)| (?:(?:di|dalam|pada|dari) )?{_DATASET_ID}(?: ini)?)?"
+    r"(?: (?:ya|nih|bro))?"
+)
+_COLUMN_QUESTION_EN = re.compile(
+    r"(?:(?:please )?(?:list|show) (?:me )?(?:all |the )?(?:columns|column names)"
+    r"|what are (?:the )?(?:columns|column names)|how many columns(?: are(?: there)?)?)"
+    rf"(?: (?:in|of|for) (?:the |this |my )?{_DATASET_EN})?(?: please)?"
+    rf"|how many columns does (?:the |this |my )?{_DATASET_EN} have"
+)
+
+
+def _column_question_language(question: str) -> Literal["id", "en"] | None:
+    """Recognize questions about headers, leaving questions about column values to SQL."""
+    text = " ".join(question.casefold().split()).rstrip(" ?!.")
+    if _COLUMN_QUESTION_ID.fullmatch(text):
+        return "id"
+    if _COLUMN_QUESTION_EN.fullmatch(text):
+        return "en"
+    return None
 
 
 def _day(value: date) -> str:
@@ -270,6 +300,8 @@ class AnalysisOrchestrator:
         turns: list,
         analysis_id: str,
     ) -> AnalysisResponse:
+        if language := _column_question_language(question):
+            return self._column_answer(base, dataset_id, language)
         outcome = self._text_to_sql.ask(dataset_id, question, turns, analysis_id)
         plan: SQLPlanOutput = outcome.plan
         common = {
@@ -290,6 +322,36 @@ class AnalysisOrchestrator:
         if outcome.status == "retention":
             return self._retention(common, dataset_id, question, plan, analysis_id)
         return self._sql_answer(common, dataset_id, question, plan, outcome, analysis_id)
+
+    def _column_answer(
+        self, base: dict, dataset_id: str, language: Literal["id", "en"]
+    ) -> AnalysisResponse:
+        columns = self._datasets.columns(dataset_id)
+        rows = [
+            [column.original_name or column.name, column.name, column.logical_type]
+            for column in columns
+        ]
+        names = ", ".join(row[0] for row in rows)
+        inline = bool(names) and len(names) <= 240
+        if language == "id":
+            answer = f"Dataset ini memiliki {len(rows)} kolom."
+            answer += f" Kolomnya meliputi {names}." if inline else " Lihat daftar di tabel."
+            headers = ["Nama kolom", "Nama SQL", "Tipe data"]
+            explanation = "Jumlah, nama, dan tipe kolom dibaca dari struktur dataset yang dipilih."
+        else:
+            unit = "column" if len(rows) == 1 else "columns"
+            answer = f"This dataset has {len(rows)} {unit}."
+            answer += f" The column names are {names}." if inline else " See the list in the table."
+            headers = ["Column name", "SQL name", "Data type"]
+            explanation = "The column count, names, and types come from the dataset schema."
+        return AnalysisResponse(
+            **base,
+            status="answered",
+            language=language,
+            answer=answer,
+            explanation=explanation,
+            table=QueryResult(columns=headers, rows=rows, row_count=len(rows)),
+        )
 
     def _retention(self, common, dataset_id, question, plan, analysis_id):
         previous, current = _periods(plan.retention)
