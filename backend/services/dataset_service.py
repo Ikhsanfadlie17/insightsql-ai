@@ -28,6 +28,7 @@ from backend.core.errors import NotFoundError, UploadError, ValidationError
 from backend.core.redaction import redact
 from backend.repositories.dataset_repo import DatasetRepository
 from backend.schemas.datasets import (
+    CleaningEffect,
     DatasetColumn,
     DatasetRecord,
     DateOrder,
@@ -37,6 +38,7 @@ from backend.schemas.datasets import (
     SheetInfo,
     UploadInspection,
 )
+from backend.schemas.mapping import ColumnMapping
 from backend.schemas.profile import DatasetProfile
 from backend.schemas.query import QueryResult
 from backend.services.column_normalizer import normalize_columns
@@ -400,6 +402,52 @@ class DatasetService:
             logger.exception(
                 "Profiling failed for dataset %s; it will be retried on request", dataset_id
             )
+
+    def save_cleaned_copy(
+        self,
+        copy_id: str,
+        effect: CleaningEffect,
+        select_sql: str,
+        mapping: ColumnMapping | None,
+    ) -> DatasetRecord:
+        """Materialize a server-built selection while keeping the source dataset intact."""
+        source = self.require_ready(effect.source_dataset_id)
+        columns = self.columns(source.id)
+        record = DatasetRecord(
+            id=copy_id,
+            name=f"{source.name[:104]} (cleaned)",
+            source_filename=source.source_filename,
+            sheet_name=source.sheet_name,
+            status="processing",
+            created_at=datetime.now(UTC),
+            number_format=source.number_format,
+            date_order=source.date_order,
+            text_columns=source.text_columns,
+            cleaning=effect,
+        )
+        target = self.duckdb_path(copy_id)
+        tmp = target.with_suffix(".tmp.duckdb")
+        self._repo.create(record)
+        try:
+            shutil.copyfile(self.duckdb_path(source.id), tmp)
+            with duckdb.connect(str(tmp)) as conn:
+                conn.execute(f"CREATE OR REPLACE TABLE {TABLE_NAME} AS {select_sql}")
+                count = conn.execute(f"SELECT COUNT(*) FROM {TABLE_NAME}").fetchone()[0]
+            if count != effect.result_rows:
+                raise ValidationError("The saved result differs from the preview.")
+            tmp.replace(target)
+            self._repo.save_columns(copy_id, columns)
+            if mapping is not None:
+                self._repo.save_document(copy_id, "mapping", mapping)
+            self._save_profile(copy_id, target, columns)
+            self._repo.update_status(copy_id, "ready", row_count=count, column_count=len(columns))
+        except Exception:
+            tmp.unlink(missing_ok=True)
+            tmp.with_suffix(".duckdb.wal").unlink(missing_ok=True)
+            target.unlink(missing_ok=True)
+            self._repo.delete(copy_id)
+            raise
+        return self._repo.get(copy_id)
 
     def profile(self, dataset_id: str) -> DatasetProfile:
         """Return the stored profile, computing (and storing) it if it is missing."""

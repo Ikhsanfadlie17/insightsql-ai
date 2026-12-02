@@ -12,6 +12,7 @@ from fastapi import FastAPI
 
 from backend.api import (
     analyses,
+    cleaning,
     client_analytics,
     conversations,
     datasets,
@@ -31,6 +32,7 @@ from backend.repositories.history_repo import HistoryRepository
 from backend.repositories.usage_repo import UsageRepository
 from backend.services.analysis_orchestrator import AnalysisOrchestrator
 from backend.services.analytics_service import AnalyticsService, DatasetAnalytics
+from backend.services.cleaning_service import CleaningService
 from backend.services.dataset_service import DatasetService
 from backend.services.insight_generator import InsightGenerator
 from backend.services.llm.client import LLMClient
@@ -126,6 +128,7 @@ def create_app(settings: Settings | None = None, llm_client: LLMClient | None = 
     app.state.dataset_service = dataset_service
     app.state.mapping_service = mapping_service
     app.state.dataset_repo = repo
+    app.state.cleaning = CleaningService(dataset_service, repo)
     app.state.usage_repo = usage_repo
     app.state.analytics = analytics
     app.state.llm_gateway = llm_gateway
@@ -145,6 +148,7 @@ def create_app(settings: Settings | None = None, llm_client: LLMClient | None = 
     register_error_handlers(app)
     app.include_router(health.router)
     app.include_router(datasets.router)
+    app.include_router(cleaning.router)
     app.include_router(usage.router)
     app.include_router(client_analytics.router)
     app.include_router(analyses.router)

@@ -61,6 +61,17 @@ class ImportLayout(BaseModel):
     table_like_rows_above: int = 0
 
 
+class CleaningEffect(BaseModel):
+    """Changes made to a copy of an imported dataset."""
+
+    source_dataset_id: str
+    source_rows: int
+    result_rows: int
+    trimmed_rows: int
+    excluded_rows: int
+    removed_duplicates: int
+
+
 class DatasetRecord(BaseModel):
     """A dataset (one CSV or one Excel sheet) and its ingestion state."""
 
@@ -79,6 +90,7 @@ class DatasetRecord(BaseModel):
     header_row: int | None = None  # requested header row; None = detect
     skip_template_rows: bool = True
     layout: ImportLayout | None = None  # filled in at ingest
+    cleaning: CleaningEffect | None = None
 
 
 class DatasetColumn(BaseModel):

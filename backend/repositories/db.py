@@ -23,7 +23,8 @@ CREATE TABLE IF NOT EXISTS datasets (
     text_columns_json TEXT NOT NULL DEFAULT '[]',
     header_row INTEGER,
     skip_template_rows INTEGER NOT NULL DEFAULT 1,
-    layout_json TEXT
+    layout_json TEXT,
+    cleaning_json TEXT
 );
 
 CREATE TABLE IF NOT EXISTS dataset_columns (
@@ -102,6 +103,7 @@ MIGRATIONS: tuple[tuple[str, str, str], ...] = (
     ("datasets", "header_row", "INTEGER"),
     ("datasets", "skip_template_rows", "INTEGER NOT NULL DEFAULT 1"),
     ("datasets", "layout_json", "TEXT"),
+    ("datasets", "cleaning_json", "TEXT"),
 )
 
 

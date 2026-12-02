@@ -36,6 +36,8 @@ def _to_record(row: sqlite3.Row) -> DatasetRecord:
     data["text_columns"] = json.loads(data.pop("text_columns_json", None) or "[]")
     layout = data.pop("layout_json", None)
     data["layout"] = json.loads(layout) if layout else None
+    cleaning = data.pop("cleaning_json", None)
+    data["cleaning"] = json.loads(cleaning) if cleaning else None
     data["skip_template_rows"] = bool(data.get("skip_template_rows", 1))
     return DatasetRecord.model_validate(data)
 
@@ -59,8 +61,8 @@ class DatasetRepository:
             conn.execute(
                 """INSERT INTO datasets (id, name, source_filename, sheet_name, status, error,
                    row_count, column_count, created_at, number_format, date_order,
-                   text_columns_json, header_row, skip_template_rows)
-                   VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
+                   text_columns_json, header_row, skip_template_rows, cleaning_json)
+                   VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
                 (
                     record.id,
                     record.name,
@@ -76,6 +78,7 @@ class DatasetRepository:
                     json.dumps(record.text_columns),
                     record.header_row,
                     int(record.skip_template_rows),
+                    record.cleaning.model_dump_json() if record.cleaning else None,
                 ),
             )
         return record
